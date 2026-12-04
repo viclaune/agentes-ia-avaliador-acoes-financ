@@ -1,6 +1,5 @@
 import os
 import socket
-import argparse
 from dotenv import load_dotenv
 from phi.agent import Agent
 from phi.model.groq import Groq
@@ -24,6 +23,19 @@ def verifica_conexao():
             print("Sem conexão com a internet")
             return False
 
+MODELO = "openai/gpt-oss-120b"
+IDIOMA = "Português do Brasil"
+
+# Funcao para criar agentes reaproveitando modelo e idioma padrao:
+def cria_modelo(nome=None, tools=None, instrucoes=None, **kwargs):
+    return Agent(name=nome,
+                 model=Groq(id=MODELO),
+                 tools=tools or [],
+                 show_tool_calls=True,
+                 markdown=True,
+                 instructions=(instrucoes or []) + [f"Gere os resultados com o idioma {IDIOMA}"],
+                 **kwargs)
+
 def main():
     # Executa a funcao
     conexao_estabelecida = verifica_conexao()
@@ -32,43 +44,34 @@ def main():
     print("Inicializando agentes...")
 
     # Define o Agente Financeiro
-    agente_financ = Agent(name="Agente Financeiro",
-                        model=Groq(id="openai/gpt-oss-120b"),
-                        tools=[YFinanceTools(stock_price=True,
-                                            analyst_recommendations=True,
-                                            stock_fundamentals=True)] if conexao_estabelecida else [],
-                        show_tool_calls=True,
-                        markdown=True,
-                        instructions=["Crie tabelas para comparações",
-                                        "Gere os resultados com o idioma Português do Brasil"])
+    agente_financ = cria_modelo(
+        nome="Agente Financeiro",
+        tools=[YFinanceTools(stock_price=True,
+                             analyst_recommendations=True,
+                             stock_fundamentals=True)] if conexao_estabelecida else [],
+        instrucoes=["Crie tabelas para comparações"])
 
     # Define o Agente de Pesquisa
-    agente_pesquisa = Agent(name="Pesquisador Web",
-                            model=Groq(id="openai/gpt-oss-120b"),
-                            tools=[DuckDuckGo()] if conexao_estabelecida else [],
-                            show_tool_calls=True,
-                            markdown=True,
-                            instructions=["Inclua sempre as fontes das informações que você coleta",
-                                        "Gere os resultados com o idioma Português do Brasil",
-                                        "Use fontes confiáveis, você é um Analista de Pesquisa Sênior"])
+    agente_pesquisa = cria_modelo(
+        nome="Pesquisador Web",
+        tools=[DuckDuckGo()] if conexao_estabelecida else [],
+        instrucoes=["Inclua sempre as fontes das informações que você coleta",
+                    "Use fontes confiáveis, você é um Analista de Pesquisa Sênior"])
 
     # Define o Time de Agentes
-    time_agentes = Agent(team=[agente_financ, agente_pesquisa],
-                        model=Groq(id="openai/gpt-oss-120b"),
-                        show_tool_class=True,
-                        markdown=True,
-                        instructions=["Inclua sempre a fonte das informações coletadas",
-                                    "Gere os resultados com o idioma Português do Brasil",
-                                    "Crie tabelas para comparações"],
-                        debug_mode=True)
+    time_agentes = cria_modelo(
+        team=[agente_financ, agente_pesquisa],
+        instrucoes=["Inclua sempre a fonte das informações coletadas",
+                    "Crie tabelas para comparações"],
+        debug_mode=True)
 
     print("Agentes prontos para Análise.")
 
-    acao = str(input("Qual ação você gostaria de ter recomendações?"))
+    acao = input("Qual ação você gostaria de ter recomendações? ")
 
     print(f"Obtendo recomendações e informações sobre {acao}")
 
-    time_agentes.print_response(f"Resumir as recomendações dos analistas sobre investimentos e compartilhas as informação mais recentes sobre {acao}")
+    time_agentes.print_response(f"Resumir as recomendações dos analistas sobre investimentos e compartilhar as informação mais recentes sobre {acao}")
 
 
 if __name__ == "__main__":

@@ -27,10 +27,10 @@ class DDGS(_DDGS):
             raise
     
     def text(self, query=None, keywords=None, **kwargs):
-        return self.sem_resultados(super().text, keywords or query, **self._ajusta(kwargs))
+        return self._sem_resultados(super().text, keywords or query, **self._ajusta(kwargs))
     
     def news(self, query=None, keywords=None, **kwargs):
-        return self.sem_resultados(super().text, keywords or query, **self._ajusta(kwargs))
+        return self._sem_resultados(super().news, keywords or query, **self._ajusta(kwargs))
     
     def images(self, query=None, keywords=None, **kwargs):
-        return self.sem_resultados(super().text, keywords or query, **self._ajusta(kwargs))
+        return self._sem_resultados(super().images, keywords or query, **self._ajusta(kwargs))
