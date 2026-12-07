@@ -54,7 +54,7 @@ def main():
     # Define o Agente de Pesquisa
     agente_pesquisa = cria_modelo(
         nome="Pesquisador Web",
-        tools=[DuckDuckGo()] if conexao_estabelecida else [],
+        tools=[DuckDuckGo(fixed_max_results=3)] if conexao_estabelecida else [],
         instrucoes=["Inclua sempre as fontes das informações que você coleta",
                     "Use fontes confiáveis, você é um Analista de Pesquisa Sênior"])
 
@@ -62,7 +62,8 @@ def main():
     time_agentes = cria_modelo(
         team=[agente_financ, agente_pesquisa],
         instrucoes=["Inclua sempre a fonte das informações coletadas",
-                    "Crie tabelas para comparações"],
+                    "Crie tabelas para comparações",
+                    "Seja objetivo e responda com o máximo de 200 palavras"],
         debug_mode=True)
 
     print("Agentes prontos para Análise.")
