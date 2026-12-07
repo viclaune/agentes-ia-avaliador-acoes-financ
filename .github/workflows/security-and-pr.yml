@@ -1,0 +1,84 @@
+name: Security check & auto PR
+
+on:
+  push:
+    branches-ignore:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    name: Secrets (Gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  sast:
+    name: SAST (Bandit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet bandit
+      # Falha em achados de severidade média ou alta (-ll)
+      - run: bandit -r . -x ./.venv,./.github -ll
+
+  dependencies:
+    name: Dependencies (pip-audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet pip-audit
+      # Por padrão só reporta. Para bloquear o PR em caso de CVEs, crie a
+      # variável de repositório DEPS_AUDIT_BLOCKING=true
+      # (Settings > Secrets and variables > Actions > Variables).
+      - name: Audit requirements.txt
+        continue-on-error: ${{ vars.DEPS_AUDIT_BLOCKING != 'true' }}
+        run: |
+          pip-audit -r requirements.txt --format markdown > audit.md || status=$?
+          { echo "## pip-audit"; cat audit.md; } >> "$GITHUB_STEP_SUMMARY"
+          exit ${status:-0}
+
+  open-pr:
+    name: Open PR to main
+    needs: [secrets, sast, dependencies]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Create PR if none exists
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          existing=$(gh pr list --repo "$REPO" --head "$BRANCH" --base main --state open --json number --jq '.[0].number')
+          if [ -n "$existing" ]; then
+            echo "PR #$existing já existe para $BRANCH; nada a fazer."
+            exit 0
+          fi
+          gh pr create --repo "$REPO" --head "$BRANCH" --base main \
+            --title "Merge $BRANCH into main" \
+            --body "PR criado automaticamente após o sucesso das verificações de segurança (Gitleaks, Bandit, pip-audit) no commit ${GITHUB_SHA}."
