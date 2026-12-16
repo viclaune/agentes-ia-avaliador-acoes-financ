@@ -1,5 +1,6 @@
 import os
 import socket
+from datetime import date
 from dotenv import load_dotenv
 from groq import BadRequestError
 from phi.agent import Agent
@@ -74,6 +75,9 @@ def main():
 
     acao = input("Qual ação você gostaria de ter recomendações? ")
 
+    # Data atual (AAAA-MM-DD), usada para registrar o dia da análise de cada ação
+    data_hoje = date.today().isoformat()
+
     print(f"Obtendo recomendações e informações sobre {acao}")
 
     pergunta = f"Resumir as recomendações dos analistas sobre investimentos e compartilhar as informações mais recentes sobre a {acao}"
@@ -92,10 +96,10 @@ def main():
     # Verifica se há conteúdo valido antes de salvar
     if resposta.strip():
         print(resposta)
-        with open("resultados.txt", "w", encoding="utf-8") as arquivo:
+        with open(f"resultados_{acao}_{data_hoje}.md", "w", encoding="utf-8") as arquivo:
             arquivo.write("=== RELATÓRIO DE INTELIGÊNCIA DE MERCADO ===\n\n")
             arquivo.write(resposta)
-        print("Resultados salvos com sucesso em 'resultados.txt'")
+        print(f"Resultados salvos com sucesso em 'resultados_{acao}_{data_hoje}.md'")
     else:
         print("Não foi possível obter uma resposta dos agentes")
 
